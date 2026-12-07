@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LearnSphere | Learning & Assessment</title><link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<div class="app-shell">
+<aside class="sidebar">
+  <div class="brand"><span class="brand-mark">L</span><span>LearnSphere</span></div>
+  <p class="nav-label">WORKSPACE</p>
+  <button class="nav active" data-view="dashboard">▦ <span>Dashboard</span></button>
+  <button class="nav" data-view="courses">▤ <span>Courses</span></button>
+  <button class="nav" data-view="students">♙ <span>Students</span></button>
+  <button class="nav" data-view="assessments">☑ <span>Assessments</span></button>
+  <div class="sidebar-bottom"><div class="avatar">A</div><div><b>Admin User</b><small>Administrator</small></div><button id="logout" title="Sign out">↗</button></div>
+</aside>
+<main class="main">
+<header class="topbar"><span>Learning workspace</span><span class="status"><i></i> System operational</span></header>
+<section class="page-heading"><div><p class="eyebrow">OVERVIEW</p><h1 id="page-title">Dashboard</h1><p id="page-subtitle">Track learning activity and assessment performance.</p></div><button class="primary" id="primary-action">＋ Add course</button></section>
+<section id="content"></section>
+<footer>LearnSphere · Learning & Assessment Management Platform</footer>
+</main>
+</div>
+<div class="modal-backdrop hidden" id="modal-backdrop"><form class="modal" id="entity-form"><div class="modal-head"><h2 id="modal-title">Add item</h2><button type="button" class="icon-btn" id="close-modal">×</button></div><div id="form-fields"></div><div class="modal-actions"><button type="button" class="secondary" id="cancel-modal">Cancel</button><button class="primary" type="submit">Save</button></div></form></div>
+<div class="toast" id="toast"></div>
+<script src="/app.js"></script>
+</body></html>

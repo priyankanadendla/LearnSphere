@@ -1,0 +1,45 @@
+{
+  "courses": [
+    {
+      "id": "c1",
+      "title": "Java Programming Fundamentals",
+      "category": "Programming",
+      "instructor": "Ananya Rao",
+      "level": "Beginner",
+      "status": "Active"
+    },
+    {
+      "id": "c2",
+      "title": "Web Development with React",
+      "category": "Development",
+      "instructor": "Rahul Kumar",
+      "level": "Intermediate",
+      "status": "Active"
+    }
+  ],
+  "students": [
+    {
+      "id": "s1",
+      "name": "Aarav Sharma",
+      "email": "aarav@example.com",
+      "course": "Java Programming Fundamentals",
+      "status": "Active"
+    },
+    {
+      "id": "s2",
+      "name": "Diya Reddy",
+      "email": "diya@example.com",
+      "course": "Web Development with React",
+      "status": "Active"
+    }
+  ],
+  "assessments": [
+    {
+      "id": "a1",
+      "title": "Java Basics Quiz",
+      "course": "Java Programming Fundamentals",
+      "dueDate": "2026-12-20",
+      "totalMarks": 50
+    }
+  ]
+}
