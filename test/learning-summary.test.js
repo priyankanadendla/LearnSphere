@@ -1,0 +1,4 @@
+'use strict';const test=require('node:test');const assert=require('node:assert/strict');const {buildLearningSummary}=require('../lib/learning-summary');
+test('builds course and assessment summary',()=>assert.deepEqual(buildLearningSummary({courses:[{lessonIds:['l1','l2']}],completedLessons:['l1'],assessments:[{score:80},{score:90}]}),{courseCount:1,totalLessons:2,completedLessons:1,completionPercentage:50,assessmentCount:2,averageAssessmentScore:85}));
+test('handles empty learning history',()=>assert.deepEqual(buildLearningSummary(),{courseCount:0,totalLessons:0,completedLessons:0,completionPercentage:0,assessmentCount:0,averageAssessmentScore:null}));
+test('ignores completed lessons outside listed courses',()=>assert.equal(buildLearningSummary({courses:[{lessonIds:['a']}],completedLessons:['x']}).completedLessons,0));
