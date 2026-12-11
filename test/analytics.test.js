@@ -1,0 +1,3 @@
+const test = require('node:test'); const assert = require('node:assert/strict'); const { summarizeLearningData } = require('../lib/analytics');
+test('dashboard analytics count totals and active records', () => { assert.deepEqual(summarizeLearningData({ courses:[{status:'Active'},{status:'Draft'}], students:[{status:'Active'}], assessments:[{}, {status:'Archived'}] }), { totalCourses:2, activeCourses:1, totalStudents:1, activeStudents:1, totalAssessments:2, upcomingAssessments:1 }); });
+test('analytics safely handles missing collections', () => { assert.deepEqual(summarizeLearningData(), { totalCourses:0, activeCourses:0, totalStudents:0, activeStudents:0, totalAssessments:0, upcomingAssessments:0 }); });
