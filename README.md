@@ -50,6 +50,8 @@ Stop the server with `Ctrl + C`.
 - Bounded JSON request bodies, explicit API error codes, safe static-file allowlisting, and configurable origin policy
 - Atomic revisioned storage, checksums, recovery backups, and legacy JSON migration
 - Tamper-evident audit ledger with hash-linked events, integrity verification, filters, and bounded queries
+- Data-quality profiling for required fields, duplicates, orphan course references, collection completeness, and status distribution
+- Learner data portability, previewable erasure plans, keyed pseudonymization, and legal-hold-aware retention planning
 - Responsive browser interface with CSV import preview, duplicate-handling choices, and CSV export
 - CSV import API with field mapping, referential checks, row-level error reporting, dry-run planning, and atomic apply
 
@@ -89,6 +91,8 @@ The server preserves the existing routes:
 - `PUT /api/{collection}/{id}` — validate and update a record
 - `DELETE /api/{collection}/{id}` — remove a record
 - `GET /api/export/{collection}` — download the collection as CSV
+- `GET /api/data-quality` — profile stored records and report quality issues
+- `GET /api/learner-export/{id}` — export the selected learner's linked records
 - `POST /api/import/{collection}` — preview a CSV import; add `?dryRun=false` to apply it
 
 Writes use the JSON storage engine, so validation errors do not partially update the stored collection. JSON bodies are limited to 1 MiB by default. The server only serves the known frontend assets; it does not map arbitrary URL paths to files. Set `allowedOrigin` when creating the server to enable a specific CORS origin. CORS is not open by default.
@@ -142,6 +146,21 @@ console.log(report.itemAnalysis[0].distractors);
 
 Reliability statistics are returned as null when the sample cannot support a meaningful calculation. Difficulty and discrimination are descriptive diagnostics, not automatic decisions to remove questions.
 
+## Data quality report
+
+The `lib/data-quality.js` module checks the three demo collections for missing or invalid fields, duplicate IDs, duplicate natural keys, and learner or assessment references to missing courses. It reports collection-level field completeness, status distributions, valid and invalid record counts, an overall quality score, and corrective recommendations. The dashboard displays a concise quality summary, and `GET /api/data-quality` returns the full report. The report only describes records already stored; it does not silently change or delete data. `compareDataQualityReports(previous, current)` compares snapshots and highlights score changes, completeness regressions, and collection-level improvements.
+
+## Learner privacy operations
+
+The `lib/learner-data-privacy.js` module provides data portability and lifecycle primitives over caller-supplied collections:
+
+- `exportLearnerData` collects the learner record and records linked through configured learner, student, or user reference fields.
+- `planLearnerErasure` creates a read-only plan; `applyLearnerErasure` applies it only if the source data has not changed since the plan was created.
+- `pseudonymizeLearnerData` replaces direct identifiers and configured personal fields while preserving linked-record consistency. It requires a caller-managed secret salt; the output is pseudonymized, not guaranteed anonymous.
+- `createRetentionPlan` identifies expired records, honors record-level and ID-based legal holds, and supports delete or field-redaction actions. `applyRetentionPlan` rejects stale plans.
+
+The HTTP API exposes learner export at `GET /api/learner-export/{id}`. Erasure, pseudonymization, and retention are library operations only; they are not automatically run against application data. These primitives do not establish legal compliance or replace a documented retention schedule, identity verification, authorization, audit logging, and tested backups.
+
 ## Audit ledger
 
 The `lib/audit-ledger.js` module provides an append-only in-memory ledger. Each event includes its sequence, workspace, actor, action, entity, timestamp, metadata, previous hash, and SHA-256 event hash.
@@ -164,6 +183,28 @@ console.log(ledger.query({ workspaceId: 'workspace-1', limit: 25 }));
 ```
 
 The ledger verifies sequence continuity and hash links, supports atomic batch appends, filtered queries, bounded result sizes, and aggregate summaries. It is an in-memory primitive in this release; it is not yet connected to the HTTP routes or persisted automatically. Hash chaining makes accidental or unauthorized edits detectable when the history is verified, but it does not replace authenticated access controls or external immutable backups.
+
+## Course outcome analytics
+
+The `lib/course-outcomes.js` module produces a deterministic course-level report from the platform's course, student, and assessment records, plus supplied assessment results. It includes learner and active-learner counts, overdue and upcoming assessment counts, submitted-result coverage, average score percentage, and pass rate. The reference date and pass threshold are configurable; score metrics remain null when no results exist rather than treating missing results as zero.
+
+```js
+const { summarizeCourseOutcomes } = require('./lib/course-outcomes');
+
+const report = summarizeCourseOutcomes({
+  courses: data.courses,
+  students: data.students,
+  assessments: data.assessments,
+  results: assessmentResults,
+  asOf: new Date(),
+  passPercentage: 40
+});
+
+console.log(report.totals);
+console.log(report.courses);
+```
+
+Pass `results` from a trusted assessment-results source using `assessmentId`, `studentId`, and `marksObtained`. The module validates references, enrollment-to-assessment course matching, score bounds, and duplicate submissions. It does not fabricate results or infer marks for learners who have not submitted.
 
 ## Notes
 
