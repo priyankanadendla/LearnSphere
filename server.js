@@ -182,10 +182,11 @@ function createServer(options = {}) {
       if (!principal) return null;
       const decision = evaluatePolicy({ principal, action });
       if (!decision.allowed) {
-        return sendError(res, 403, 'LEARN_SPHERE_ACCESS_DENIED',
+        sendError(res, 403, 'LEARN_SPHERE_ACCESS_DENIED',
           'Access denied: ' + decision.reason, decision, corsHeaders);
+        return true;
       }
-      return null;
+      return false;
     };
 
     if (url.pathname.startsWith('/api/')) {
