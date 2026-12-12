@@ -132,3 +132,91 @@ test('does not mutate source collections or records', () => {
   profileDataQuality(source);
   assert.deepEqual(source, cleanData);
 });
+
+test('compares quality snapshots and identifies an overall improvement', () => {
+  const { compareDataQualityReports } = require('../lib/data-quality');
+  const previous = {
+    totalRecords: 10, invalidRecords: 3, issueCount: 5, overallScore: 70,
+    collectionSummaries: {
+      students: {
+        recordCount: 5, validRecordCount: 3, invalidRecordCount: 2,
+        completeness: { name: 80, email: 60 }
+      }
+    }
+  };
+  const current = {
+    totalRecords: 10, invalidRecords: 1, issueCount: 2, overallScore: 90,
+    collectionSummaries: {
+      students: {
+        recordCount: 5, validRecordCount: 4, invalidRecordCount: 1,
+        completeness: { name: 100, email: 80 }
+      }
+    }
+  };
+  const result = compareDataQualityReports(previous, current);
+  assert.equal(result.direction, 'IMPROVED');
+  assert.equal(result.scoreDelta, 20);
+  assert.equal(result.invalidRecordDelta, -2);
+  assert.equal(result.collections.students.completeness.email.delta, 20);
+  assert.equal(result.regressions.length, 0);
+});
+
+test('compares quality snapshots and identifies regressions by collection', () => {
+  const { compareDataQualityReports } = require('../lib/data-quality');
+  const previous = {
+    totalRecords: 10, invalidRecords: 1, issueCount: 1, overallScore: 90,
+    collectionSummaries: {
+      courses: { recordCount: 5, validRecordCount: 5, invalidRecordCount: 0, completeness: { title: 100 } }
+    }
+  };
+  const current = {
+    totalRecords: 10, invalidRecords: 3, issueCount: 4, overallScore: 70,
+    collectionSummaries: {
+      courses: { recordCount: 5, validRecordCount: 3, invalidRecordCount: 2, completeness: { title: 60 } }
+    }
+  };
+  const result = compareDataQualityReports(previous, current);
+  assert.equal(result.direction, 'REGRESSED');
+  assert.equal(result.scoreDelta, -20);
+  assert.ok(result.regressions.some(item => item.metric === 'invalidRecordCount'));
+  assert.ok(result.regressions.some(item => item.metric === 'completeness'));
+});
+
+test('reports mixed changes and handles new collections without prior snapshots', () => {
+  const { compareDataQualityReports } = require('../lib/data-quality');
+  const result = compareDataQualityReports({
+    totalRecords: 5, invalidRecords: 2, issueCount: 2, overallScore: 60,
+    collectionSummaries: {
+      courses: { recordCount: 5, validRecordCount: 3, invalidRecordCount: 2, completeness: { title: 80 } }
+    }
+  }, {
+    totalRecords: 6, invalidRecords: 2, issueCount: 2, overallScore: 66.67,
+    collectionSummaries: {
+      courses: { recordCount: 5, validRecordCount: 4, invalidRecordCount: 1, completeness: { title: 100 } },
+      students: { recordCount: 1, validRecordCount: 0, invalidRecordCount: 1, completeness: { email: 0 } }
+    }
+  });
+  assert.equal(result.direction, 'MIXED');
+  assert.equal(result.collections.students.recordCountDelta, 1);
+});
+
+test('returns unchanged when snapshots have identical quality metrics', () => {
+  const { compareDataQualityReports } = require('../lib/data-quality');
+  const report = {
+    totalRecords: 0, invalidRecords: 0, issueCount: 0, overallScore: null,
+    collectionSummaries: {}
+  };
+  const result = compareDataQualityReports(report, report);
+  assert.equal(result.direction, 'UNCHANGED');
+  assert.equal(result.scoreDelta, null);
+});
+
+test('rejects malformed quality report inputs', () => {
+  const { compareDataQualityReports } = require('../lib/data-quality');
+  assert.throws(() => compareDataQualityReports(null, {}), /valid data quality report/);
+  assert.throws(() => compareDataQualityReports({
+    totalRecords: 1, invalidRecords: 0, collectionSummaries: {}
+  }, {
+    totalRecords: 1, invalidRecords: 0, collectionSummaries: {}
+  }), /valid data quality report/);
+});
