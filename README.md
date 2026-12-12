@@ -213,7 +213,7 @@ This remains a local demonstration/MVP. It has no real user authentication, no p
 
 ## Repository quality report
 
-Run `npm run quality` to calculate a transparent repository-local score out of 10. The report counts non-blank JavaScript lines in `server.js`, `lib/`, `public/`, and `scripts/` as production LOC; test LOC is reported separately. CSV, JSON, and documentation are excluded from production LOC. The rubric checks syntax, test pairing, documentation, CI, HTTP security safeguards, and the 5,000-production-LOC threshold. It is an internal engineering score, not a rating issued by CodeFactor, SonarCloud, or another external rating service. The command fails when the score is below 6/10 or production LOC is below 5,000.
+Run `npm run quality` to calculate a transparent repository-local score out of 10. The report counts non-blank application JavaScript lines in `server.js`, `lib/`, and `public/` as production LOC. Build and quality tooling under `scripts/` is excluded; test LOC is reported separately. CSV, JSON, and documentation are excluded from production LOC. The rubric checks syntax, test pairing, documentation, CI, HTTP security safeguards, and the 5,000-production-LOC threshold. It is an internal engineering score, not a rating issued by CodeFactor, SonarCloud, or another external rating service. The command fails when the score is below 6/10 or production LOC is below 5,000.
 
 ## Legacy CSV snapshot
 
