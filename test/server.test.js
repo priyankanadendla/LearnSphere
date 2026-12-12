@@ -330,6 +330,11 @@ test('learner data export endpoint returns only the requested learner records', 
 
 test('learner export endpoint enforces learner read permission when auth is configured', async t => {
   const { baseUrl } = await startServer(t, {
+    initialData: {
+      courses: [],
+      students: [{ id: 'learner-1', name: 'Aarav', email: 'aarav@example.com', course: 'Java', status: 'Active' }],
+      assessments: []
+    },
     authenticate: async () => ({
       id: 'instructor-1', workspaceId: 'workspace-a', roles: ['instructor']
     })
