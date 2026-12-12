@@ -46,7 +46,7 @@ test('summarizes enrollment, assessment timing and result outcomes by course', (
     upcomingAssessmentCount: 1,
     submittedResultCount: 3,
     passedResultCount: 2,
-    averageScorePercentage: 65,
+    averageScorePercentage: 63.33,
     passRatePercentage: 66.67
   });
   assert.equal(report.courses[1].averageScorePercentage, 50);
@@ -122,6 +122,10 @@ test('rejects invalid dates, marks and references', () => {
     courses, students, assessments,
     results: [{ assessmentId: 'a1', studentId: 's1', marksObtained: 51 }]
   }), /between zero and the assessment total/);
+  assert.throws(() => summarizeCourseOutcomes({
+    courses, students, assessments,
+    results: [{ assessmentId: 'a3', studentId: 's1', marksObtained: 10 }]
+  }), /not enrolled in the assessment course/);
 });
 
 test('rejects duplicate submissions for one assessment and learner', () => {
