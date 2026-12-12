@@ -137,8 +137,10 @@ test('grade overrides require a reason and preserve the computed result', () => 
 test('gradebook summary reports median, pass rate, and grade distribution', () => {
   const result = calculateGradebook(scheme(), [
     { learnerId: 'l1', assignmentId: 'work-1', pointsEarned: 90 },
+    { learnerId: 'l1', assignmentId: 'work-2', pointsEarned: 90 },
     { learnerId: 'l1', assignmentId: 'final', pointsEarned: 90 },
     { learnerId: 'l2', assignmentId: 'work-1', pointsEarned: 50 },
+    { learnerId: 'l2', assignmentId: 'work-2', pointsEarned: 50 },
     { learnerId: 'l2', assignmentId: 'final', pointsEarned: 50 }
   ]);
   assert.equal(result.learnerCount, 2);
