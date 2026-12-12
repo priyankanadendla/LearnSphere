@@ -93,6 +93,34 @@ The server preserves the existing routes:
 
 Writes use the JSON storage engine, so validation errors do not partially update the stored collection. JSON bodies are limited to 1 MiB by default. The server only serves the known frontend assets; it does not map arbitrary URL paths to files. Set `allowedOrigin` when creating the server to enable a specific CORS origin. CORS is not open by default.
 
+## Weighted gradebook engine
+
+The `lib/gradebook-engine.js` module calculates learner grades from weighted categories and assignment results. It supports missing-work policies (`zero`, `exclude`, and `incomplete`), excused assignments, dropped-lowest rules, extra credit, late penalties, grade overrides with mandatory reasons, configurable grade bands, and class-level summaries.
+
+```js
+const { calculateGradebook } = require('./lib/gradebook-engine');
+
+const result = calculateGradebook({
+  categories: [
+    { id: 'coursework', name: 'Coursework', weight: 40 },
+    { id: 'exam', name: 'Final exam', weight: 60 }
+  ],
+  assignments: [
+    { id: 'project', categoryId: 'coursework', pointsPossible: 100 },
+    { id: 'final', categoryId: 'exam', pointsPossible: 100 }
+  ],
+  missingPolicy: 'zero'
+}, [
+  { learnerId: 'learner-1', assignmentId: 'project', pointsEarned: 85 },
+  { learnerId: 'learner-1', assignmentId: 'final', pointsEarned: 92 }
+]);
+
+console.log(result.learners[0].finalPercentage);
+console.log(result.gradeDistribution);
+```
+
+Categories must have unique IDs and weights totaling 100. When a category has no graded work for a learner, the remaining active category weights are normalized for that learner. The engine is a calculation library; it does not publish grades or change the application's current assessment data model.
+
 ## Audit ledger
 
 The `lib/audit-ledger.js` module provides an append-only in-memory ledger. Each event includes its sequence, workspace, actor, action, entity, timestamp, metadata, previous hash, and SHA-256 event hash.
@@ -118,4 +146,4 @@ The ledger verifies sequence continuity and hash links, supports atomic batch ap
 
 ## Notes
 
-This remains a local demonstration/MVP. It has no real user authentication, no production database, and no configured email/SMS integration. The authorization policy module is currently a reusable policy component and is not yet enforced by the HTTP server. Do not use it for real personal or citizen data without implementing authentication, authorization enforcement, operational backups, and deployment security.
+This remains a local demonstration/MVP. It has no real user authentication, no production database, and no configured email/SMS integration. The HTTP server can enforce the reusable role policy when an authentication provider is injected. For example, create it with `createServer({ requireAuthentication: true, authenticate: async request => sessionProvider.getPrincipal(request) })`; the callback must return a trusted identity containing `id`, `workspaceId`, and `roles`, or return null. Without this option, the local demo remains unauthenticated. The current data model does not yet apply per-record workspace filtering, so this is route-level role enforcement rather than complete multi-tenant isolation. Do not use it for real personal or citizen data without implementing authentication, authorization enforcement, operational backups, and deployment security.
