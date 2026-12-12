@@ -184,6 +184,28 @@ console.log(ledger.query({ workspaceId: 'workspace-1', limit: 25 }));
 
 The ledger verifies sequence continuity and hash links, supports atomic batch appends, filtered queries, bounded result sizes, and aggregate summaries. It is an in-memory primitive in this release; it is not yet connected to the HTTP routes or persisted automatically. Hash chaining makes accidental or unauthorized edits detectable when the history is verified, but it does not replace authenticated access controls or external immutable backups.
 
+## Course outcome analytics
+
+The `lib/course-outcomes.js` module produces a deterministic course-level report from the platform's course, student, and assessment records, plus supplied assessment results. It includes learner and active-learner counts, overdue and upcoming assessment counts, submitted-result coverage, average score percentage, and pass rate. The reference date and pass threshold are configurable; score metrics remain null when no results exist rather than treating missing results as zero.
+
+```js
+const { summarizeCourseOutcomes } = require('./lib/course-outcomes');
+
+const report = summarizeCourseOutcomes({
+  courses: data.courses,
+  students: data.students,
+  assessments: data.assessments,
+  results: assessmentResults,
+  asOf: new Date(),
+  passPercentage: 40
+});
+
+console.log(report.totals);
+console.log(report.courses);
+```
+
+Pass `results` from a trusted assessment-results source using `assessmentId`, `studentId`, and `marksObtained`. The module validates references, enrollment-to-assessment course matching, score bounds, and duplicate submissions. It does not fabricate results or infer marks for learners who have not submitted.
+
 ## Notes
 
 This remains a local demonstration/MVP. It has no real user authentication, no production database, and no configured email/SMS integration. The HTTP server can enforce the reusable role policy on course, learner, assessment, import, and export API routes when an authentication provider is injected. For example, create it with `createServer({ requireAuthentication: true, authenticate: async request => sessionProvider.getPrincipal(request) })`; the callback must return a trusted identity containing `id`, `workspaceId`, and `roles`, or return null. Without this option, the local demo remains unauthenticated. The current data model does not yet apply per-record workspace filtering, so this is route-level role enforcement rather than complete multi-tenant isolation. Do not use it for real personal or citizen data without implementing authentication, authorization enforcement, operational backups, and deployment security.
