@@ -46,19 +46,23 @@ Stop the server with `Ctrl + C`.
 - Student create, edit and delete
 - Assessment create, edit and delete
 - JSON file persistence through a local API
+- Server-side course, learner, and assessment validation
+- Bounded JSON request bodies, explicit API error codes, safe static-file allowlisting, and configurable origin policy
+- Atomic revisioned storage, checksums, recovery backups, and legacy JSON migration
+- Tamper-evident audit ledger with hash-linked events, integrity verification, filters, and bounded queries
 - Responsive browser interface
-- Reusable JSON storage engine with atomic file replacement, serialized in-process updates, revision conflict detection, checksum verification, backup recovery, legacy JSON migration, configurable validation and size limits
 
 ## JSON storage engine
 
-The `lib/json-store.js` module provides a reusable file-backed store for services that need stronger persistence guarantees than direct file writes.
+The `lib/json-store.js` module is used by the HTTP server for the application's local JSON data. It can also be used by other services:
 
 ```js
 const { JsonStore } = require('./lib/json-store');
 
 const store = new JsonStore('./data.json', {
-  initialData: { courses: [], students: [] },
-  validate: data => Array.isArray(data.courses) && Array.isArray(data.students)
+  initialData: { courses: [], students: [], assessments: [] },
+  validate: data => Array.isArray(data.courses) &&
+    Array.isArray(data.students) && Array.isArray(data.assessments)
 });
 
 await store.read();
@@ -72,7 +76,43 @@ const integrity = await store.verify();
 
 Each successful write increments a revision and stores a SHA-256 checksum. Replacement is written to a unique temporary file and renamed into place; the previous primary file is retained as a backup. If the primary file is damaged, `recover()` can restore the last valid backup. Plain JSON objects from earlier versions are read as revision zero and upgraded to the versioned envelope on their next write.
 
-Revision checks protect callers from stale updates, and a per-instance queue serializes concurrent operations made through the same store instance. This is not a distributed lock: separate processes or separate store instances writing the same path concurrently are not coordinated. The module is a storage primitive and is not yet wired into the demo HTTP server.
+Revision checks protect callers from stale updates, and a per-instance queue serializes concurrent operations made through the same store instance. This is not a distributed lock: separate processes or separate store instances writing the same path concurrently are not coordinated.
+
+## HTTP API behavior
+
+The server preserves the existing routes:
+- `GET /api/health` — health status
+- `GET /api/data` — all stored collections
+- `GET /api/courses`, `/api/students`, `/api/assessments` — list records
+- `POST` to a collection — validate and create a record
+- `PUT /api/{collection}/{id}` — validate and update a record
+- `DELETE /api/{collection}/{id}` — remove a record
+
+Writes use the JSON storage engine, so validation errors do not partially update the stored collection. JSON bodies are limited to 1 MiB by default. The server only serves the known frontend assets; it does not map arbitrary URL paths to files. Set `allowedOrigin` when creating the server to enable a specific CORS origin. CORS is not open by default.
+
+## Audit ledger
+
+The `lib/audit-ledger.js` module provides an append-only in-memory ledger. Each event includes its sequence, workspace, actor, action, entity, timestamp, metadata, previous hash, and SHA-256 event hash.
+
+```js
+const { createAuditLedger } = require('./lib/audit-ledger');
+
+const ledger = createAuditLedger();
+ledger.append({
+  workspaceId: 'workspace-1',
+  actorId: 'instructor-1',
+  action: 'COURSE_CREATED',
+  entityType: 'course',
+  entityId: 'course-1',
+  metadata: { source: 'admin-panel' }
+});
+
+console.log(ledger.verify());
+console.log(ledger.query({ workspaceId: 'workspace-1', limit: 25 }));
+```
+
+The ledger verifies sequence continuity and hash links, supports atomic batch appends, filtered queries, bounded result sizes, and aggregate summaries. It is an in-memory primitive in this release; it is not yet connected to the HTTP routes or persisted automatically. Hash chaining makes accidental or unauthorized edits detectable when the history is verified, but it does not replace authenticated access controls or external immutable backups.
 
 ## Notes
-This is a runnable local demonstration/MVP. It is not production-ready: it has no real user authentication, role-based access control, email/SMS integration, or production database. Do not use it for real personal or citizen data. Back up `data.json` before resetting or moving the project.
+
+This remains a local demonstration/MVP. It has no real user authentication, no production database, and no configured email/SMS integration. The authorization policy module is currently a reusable policy component and is not yet enforced by the HTTP server. Do not use it for real personal or citizen data without implementing authentication, authorization enforcement, operational backups, and deployment security.
