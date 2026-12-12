@@ -20,7 +20,7 @@ No third-party npm packages are required. The application stores demo records in
 
 ## Run tests
 
-Run the complete built-in Node.js test suite:
+Run JavaScript syntax validation and the complete built-in Node.js test suite:
 
 ```powershell
 npm test
@@ -32,7 +32,7 @@ For watch mode while developing:
 npm run test:watch
 ```
 
-The suite uses Node's built-in `node:test` runner and does not require third-party test packages. GitHub Actions runs the same command for pushes to the project branch and pull requests targeting `main`.
+The test command first checks JavaScript syntax under `server.js`, `lib/`, and `public/`, then runs the built-in Node `node:test` suite. It does not require third-party test packages. GitHub Actions runs the same command for pushes to the project branch and pull requests targeting `main`.
 
 ## Open the application
 - Frontend: http://localhost:4100
@@ -50,7 +50,8 @@ Stop the server with `Ctrl + C`.
 - Bounded JSON request bodies, explicit API error codes, safe static-file allowlisting, and configurable origin policy
 - Atomic revisioned storage, checksums, recovery backups, and legacy JSON migration
 - Tamper-evident audit ledger with hash-linked events, integrity verification, filters, and bounded queries
-- Responsive browser interface
+- Responsive browser interface with CSV import preview, duplicate-handling choices, and CSV export
+- CSV import API with field mapping, referential checks, row-level error reporting, dry-run planning, and atomic apply
 
 ## JSON storage engine
 
@@ -87,6 +88,8 @@ The server preserves the existing routes:
 - `POST` to a collection — validate and create a record
 - `PUT /api/{collection}/{id}` — validate and update a record
 - `DELETE /api/{collection}/{id}` — remove a record
+- `GET /api/export/{collection}` — download the collection as CSV
+- `POST /api/import/{collection}` — preview a CSV import; add `?dryRun=false` to apply it
 
 Writes use the JSON storage engine, so validation errors do not partially update the stored collection. JSON bodies are limited to 1 MiB by default. The server only serves the known frontend assets; it does not map arbitrary URL paths to files. Set `allowedOrigin` when creating the server to enable a specific CORS origin. CORS is not open by default.
 
