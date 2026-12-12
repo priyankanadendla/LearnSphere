@@ -17,7 +17,7 @@ function walk(relative) {
 roots.forEach(walk);
 const rel = file => path.relative(root, file);
 const tests = files.filter(file => rel(file).startsWith('test' + path.sep));
-const production = files.filter(file => rel(file) === 'server.js' || /^(lib|public)\\//.test(rel(file)));
+const production = files.filter(file => rel(file) === 'server.js' || /^(lib|public)\//.test(rel(file)));
 const count = file => fs.readFileSync(file, 'utf8').split(/\r?\n/).filter(line => line.trim()).length;
 const productionLoc = production.reduce((n, file) => n + count(file), 0);
 const testLoc = tests.reduce((n, file) => n + count(file), 0);
