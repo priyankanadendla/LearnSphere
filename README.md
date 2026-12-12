@@ -209,12 +209,3 @@ Pass `results` from a trusted assessment-results source using `assessmentId`, `s
 ## Notes
 
 This remains a local demonstration/MVP. It has no real user authentication, no production database, and no configured email/SMS integration. The HTTP server can enforce the reusable role policy on course, learner, assessment, import, and export API routes when an authentication provider is injected. For example, create it with `createServer({ requireAuthentication: true, authenticate: async request => sessionProvider.getPrincipal(request) })`; the callback must return a trusted identity containing `id`, `workspaceId`, and `roles`, or return null. Without this option, the local demo remains unauthenticated. The current data model does not yet apply per-record workspace filtering, so this is route-level role enforcement rather than complete multi-tenant isolation. Do not use it for real personal or citizen data without implementing authentication, authorization enforcement, operational backups, and deployment security.
-
-
-## Repository quality report
-
-Run `npm run quality` to calculate a transparent repository-local score out of 10. The report counts non-blank JavaScript lines in `server.js`, `lib/`, `public/`, and `scripts/` as production LOC; test LOC is reported separately. CSV, JSON, and documentation are excluded from production LOC. The rubric checks syntax, test pairing, documentation, CI, HTTP security safeguards, and the 5,000-production-LOC threshold. It is an internal engineering score, not a rating issued by CodeFactor, SonarCloud, or another external rating service. The command fails when the score is below 6/10 or production LOC is below 5,000.
-
-## Legacy CSV snapshot
-
-`legacy.csv` is a normalized migration snapshot of the repository's existing `data.json` records when this file was added. Each row represents one existing field keyed by entity type and record ID. No additional learner records or synthetic assessment results are generated. Refresh the snapshot from the source data when it changes.

@@ -7,7 +7,6 @@
     "start": "node server.js",
     "dev": "node --watch server.js",
     "test": "node scripts/check-syntax.js && node --test",
-    "test:watch": "node --test --watch",
-    "quality": "node scripts/quality-report.js"
+    "test:watch": "node --test --watch"
   }
 }
