@@ -121,6 +121,27 @@ console.log(result.gradeDistribution);
 
 Categories must have unique IDs and weights totaling 100. When a category has no graded work for a learner, the remaining active category weights are normalized for that learner. The engine is a calculation library; it does not publish grades or change the application's current assessment data model.
 
+## Assessment item analysis
+
+The `lib/item-analysis.js` module evaluates question performance from actual learner attempt responses. It reports item difficulty, upper/lower group discrimination, point-biserial correlation, distractor selection, unanswered counts, score variance, and Cronbach's alpha. It does not generate sample attempts or fill missing answers with fabricated responses.
+
+```js
+const { analyzeAssessment } = require('./lib/item-analysis');
+
+const report = analyzeAssessment(
+  [{ id: 'q1', options: ['A', 'B', 'C'], correctOption: 1 }],
+  [
+    { learnerId: 'learner-1', responses: { q1: 1 } },
+    { learnerId: 'learner-2', responses: { q1: 0 } }
+  ]
+);
+
+console.log(report.itemAnalysis[0].difficultyIndex);
+console.log(report.itemAnalysis[0].distractors);
+```
+
+Reliability statistics are returned as null when the sample cannot support a meaningful calculation. Difficulty and discrimination are descriptive diagnostics, not automatic decisions to remove questions.
+
 ## Audit ledger
 
 The `lib/audit-ledger.js` module provides an append-only in-memory ledger. Each event includes its sequence, workspace, actor, action, entity, timestamp, metadata, previous hash, and SHA-256 event hash.
@@ -146,4 +167,4 @@ The ledger verifies sequence continuity and hash links, supports atomic batch ap
 
 ## Notes
 
-This remains a local demonstration/MVP. It has no real user authentication, no production database, and no configured email/SMS integration. The HTTP server can enforce the reusable role policy when an authentication provider is injected. For example, create it with `createServer({ requireAuthentication: true, authenticate: async request => sessionProvider.getPrincipal(request) })`; the callback must return a trusted identity containing `id`, `workspaceId`, and `roles`, or return null. Without this option, the local demo remains unauthenticated. The current data model does not yet apply per-record workspace filtering, so this is route-level role enforcement rather than complete multi-tenant isolation. Do not use it for real personal or citizen data without implementing authentication, authorization enforcement, operational backups, and deployment security.
+This remains a local demonstration/MVP. It has no real user authentication, no production database, and no configured email/SMS integration. The HTTP server can enforce the reusable role policy on course, learner, assessment, import, and export API routes when an authentication provider is injected. For example, create it with `createServer({ requireAuthentication: true, authenticate: async request => sessionProvider.getPrincipal(request) })`; the callback must return a trusted identity containing `id`, `workspaceId`, and `roles`, or return null. Without this option, the local demo remains unauthenticated. The current data model does not yet apply per-record workspace filtering, so this is route-level role enforcement rather than complete multi-tenant isolation. Do not use it for real personal or citizen data without implementing authentication, authorization enforcement, operational backups, and deployment security.
