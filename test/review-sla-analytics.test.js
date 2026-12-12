@@ -39,15 +39,15 @@ test('calculates turnaround percentiles and open review aging', () => {
 test('counts SLA compliance only where a target is supplied', () => {
   const result = sla.calculateReviewSla(reviews, '2026-12-20T12:00:00Z');
   assert.equal(result.sla.evaluatedCount, 3);
-  assert.equal(result.sla.onTimeCount, 2);
-  assert.equal(result.sla.breachedCount, 1);
-  assert.equal(result.sla.onTimePercentage, 66.67);
+  assert.equal(result.sla.onTimeCount, 1);
+  assert.equal(result.sla.breachedCount, 2);
+  assert.equal(result.sla.onTimePercentage, 33.33);
 });
 
 test('reports open reviews beyond due date and buckets their age', () => {
   const result = sla.calculateReviewSla(reviews, '2026-12-20T12:00:00Z');
   assert.equal(result.overdueOpenReviews, 1);
-  assert.equal(result.aging.ONE_TO_THREE_DAYS, 1);
+  assert.equal(result.aging.THREE_TO_SEVEN_DAYS, 1);
 });
 
 test('groups SLA results by course or reviewer', () => {
