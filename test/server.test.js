@@ -1,0 +1,155 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs/promises');
+const os = require('node:os');
+const path = require('node:path');
+const { createServer } = require('../server');
+
+async function startServer(t, options = {}) {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'learnsphere-api-'));
+  const server = createServer({
+    dataFile: path.join(directory, 'data.json'),
+    initialData: { courses: [], students: [], assessments: [] },
+    ...options
+  });
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', resolve);
+  });
+  const address = server.address();
+  const baseUrl = 'http://127.0.0.1:' + address.port;
+  t.after(async () => {
+    await new Promise(resolve => server.close(resolve));
+    await fs.rm(directory, { recursive: true, force: true });
+  });
+  return { baseUrl, server };
+}
+
+async function request(baseUrl, route, options = {}) {
+  return fetch(baseUrl + route, {
+    ...options,
+    headers: {
+      ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+      ...(options.headers || {})
+    }
+  });
+}
+
+test('health and static routes return the expected content types', async t => {
+  const { baseUrl } = await startServer(t);
+  const health = await request(baseUrl, '/api/health');
+  assert.equal(health.status, 200);
+  assert.deepEqual(await health.json(), { status: 'ok', app: 'LearnSphere' });
+  const page = await request(baseUrl, '/');
+  assert.equal(page.status, 200);
+  assert.match(page.headers.get('content-type'), /text\/html/);
+  assert.equal(page.headers.get('x-content-type-options'), 'nosniff');
+});
+
+test('course endpoints create, list, update, and delete validated records', async t => {
+  const { baseUrl } = await startServer(t);
+  const createdResponse = await request(baseUrl, '/api/courses', {
+    method: 'POST',
+    body: JSON.stringify({
+      title: 'Data Engineering', category: 'Technology',
+      instructor: 'A Rao', level: 'Intermediate', status: 'Active'
+    })
+  });
+  assert.equal(createdResponse.status, 201);
+  const created = await createdResponse.json();
+  assert.ok(created.id);
+  const listResponse = await request(baseUrl, '/api/courses');
+  assert.equal((await listResponse.json()).length, 1);
+  const updatedResponse = await request(baseUrl, '/api/courses/' + created.id, {
+    method: 'PUT',
+    body: JSON.stringify({ title: 'Advanced Data Engineering' })
+  });
+  assert.equal(updatedResponse.status, 200);
+  assert.equal((await updatedResponse.json()).title, 'Advanced Data Engineering');
+  const deletedResponse = await request(baseUrl, '/api/courses/' + created.id, { method: 'DELETE' });
+  assert.equal(deletedResponse.status, 200);
+  assert.deepEqual(await (await request(baseUrl, '/api/courses')).json(), []);
+});
+
+test('invalid learner and assessment payloads return field validation errors', async t => {
+  const { baseUrl } = await startServer(t);
+  const learner = await request(baseUrl, '/api/students', {
+    method: 'POST',
+    body: JSON.stringify({ name: 'Learner', email: 'bad-email', course: '', status: 'Active' })
+  });
+  assert.equal(learner.status, 422);
+  const learnerError = await learner.json();
+  assert.equal(learnerError.code, 'VALIDATION_FAILED');
+  assert.ok(learnerError.details.length >= 2);
+
+  const assessment = await request(baseUrl, '/api/assessments', {
+    method: 'POST',
+    body: JSON.stringify({ title: 'Quiz', course: 'Course', totalMarks: 0, dueDate: '2026-02-30' })
+  });
+  assert.equal(assessment.status, 422);
+  assert.ok((await assessment.json()).details.includes('dueDate must be a valid YYYY-MM-DD date'));
+});
+
+test('failed updates do not overwrite the existing record', async t => {
+  const { baseUrl } = await startServer(t);
+  const created = await request(baseUrl, '/api/courses', {
+    method: 'POST',
+    body: JSON.stringify({
+      title: 'Java', category: 'Programming', instructor: 'A Rao',
+      level: 'Beginner', status: 'Active'
+    })
+  });
+  const record = await created.json();
+  const failed = await request(baseUrl, '/api/courses/' + record.id, {
+    method: 'PUT', body: JSON.stringify({ level: 'Expert' })
+  });
+  assert.equal(failed.status, 422);
+  const current = await (await request(baseUrl, '/api/courses')).json();
+  assert.equal(current[0].level, 'Beginner');
+});
+
+test('unknown collections, missing records, and unsupported methods are explicit', async t => {
+  const { baseUrl } = await startServer(t);
+  assert.equal((await request(baseUrl, '/api/unknown')).status, 404);
+  assert.equal((await request(baseUrl, '/api/courses/missing', { method: 'DELETE' })).status, 404);
+  assert.equal((await request(baseUrl, '/api/courses', { method: 'PATCH' })).status, 405);
+  assert.equal((await request(baseUrl, '/api/courses/one/two')).status, 404);
+});
+
+test('JSON endpoints reject non-JSON bodies and malformed JSON', async t => {
+  const { baseUrl } = await startServer(t);
+  const unsupported = await fetch(baseUrl + '/api/courses', {
+    method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: 'hello'
+  });
+  assert.equal(unsupported.status, 415);
+  const malformed = await fetch(baseUrl + '/api/courses', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{bad'
+  });
+  assert.equal(malformed.status, 400);
+});
+
+test('data endpoint returns all supported collections', async t => {
+  const { baseUrl } = await startServer(t);
+  const response = await request(baseUrl, '/api/data');
+  const data = await response.json();
+  assert.deepEqual(Object.keys(data).sort(), ['assessments', 'courses', 'students']);
+});
+
+test('configured CORS policy reflects only its allowed origin', async t => {
+  const { baseUrl } = await startServer(t, { allowedOrigin: 'https://learn.example' });
+  const allowed = await fetch(baseUrl + '/api/health', { headers: { Origin: 'https://learn.example' } });
+  assert.equal(allowed.headers.get('access-control-allow-origin'), 'https://learn.example');
+  const denied = await fetch(baseUrl + '/api/health', { headers: { Origin: 'https://other.example' } });
+  assert.equal(denied.headers.get('access-control-allow-origin'), null);
+});
+
+test('body size limits reject oversized JSON requests', async t => {
+  const { baseUrl } = await startServer(t, { bodyLimit: 128 });
+  const response = await request(baseUrl, '/api/courses', {
+    method: 'POST',
+    body: JSON.stringify({ title: 'x'.repeat(300) })
+  });
+  assert.equal(response.status, 413);
+});
