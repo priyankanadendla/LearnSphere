@@ -238,3 +238,33 @@ test('retention plans warn about missing collections and ignore malformed record
   assert.equal(plan.candidateCount, 0);
   assert.equal(plan.warnings[0].code, 'COLLECTION_MISSING');
 });
+
+test('erasure supports custom identity and foreign-key field names', () => {
+  const data = {
+    learners: [{ id: 'l1', displayName: 'Aarav' }],
+    activity: [{ ownerRef: 'l1', action: 'viewed' }, { ownerRef: 'l2', action: 'viewed' }]
+  };
+  const plan = planLearnerErasure(data, 'l1', {
+    identityCollection: 'learners',
+    relationFields: ['ownerRef']
+  });
+  const result = applyLearnerErasure(data, plan);
+  assert.equal(result.report.totalRemoved, 2);
+  assert.deepEqual(result.data.learners, []);
+  assert.deepEqual(result.data.activity, [{ ownerRef: 'l2', action: 'viewed' }]);
+});
+
+test('retention honors record-level holds even when no hold ID list is supplied', () => {
+  const { createRetentionPlan } = require('../lib/learner-data-privacy');
+  const plan = createRetentionPlan({
+    records: [
+      { id: 'held', legalHold: true, createdAt: '2020-01-01' },
+      { id: 'expired', legalHold: false, createdAt: '2020-01-01' }
+    ]
+  }, {
+    records: { dateField: 'createdAt', retentionDays: 30 }
+  }, { asOf: '2026-12-12T00:00:00Z' });
+  assert.equal(plan.heldCount, 1);
+  assert.equal(plan.candidateCount, 1);
+  assert.equal(plan.entries[0].recordId, 'expired');
+});
