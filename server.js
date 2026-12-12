@@ -59,20 +59,23 @@ function sendError(res, status, code, message, details, headers = {}) {
 function readBody(req, limit = BODY_LIMIT) {
   return new Promise((resolve, reject) => {
     let size = 0;
+    let tooLarge = false;
     const chunks = [];
     req.on('data', chunk => {
+      if (tooLarge) return;
       size += chunk.length;
       if (size > limit) {
+        tooLarge = true;
         reject(Object.assign(new Error('Request body exceeds the allowed size'), {
           statusCode: 413,
           code: 'BODY_TOO_LARGE'
         }));
-        req.destroy();
         return;
       }
       chunks.push(chunk);
     });
     req.on('end', () => {
+      if (tooLarge) return;
       if (size === 0) return resolve({});
       const contentType = String(req.headers['content-type'] || '').toLowerCase();
       if (!contentType.includes('application/json')) {
