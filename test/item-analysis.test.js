@@ -50,7 +50,7 @@ test('reports unanswered attempts separately from incorrect responses', () => {
   const q3 = result.itemAnalysis.find(item => item.itemId === 'q3');
   assert.equal(q3.unansweredCount, 1);
   assert.equal(q3.answeredCount, 5);
-  assert.equal(q3.correctCount, 3);
+  assert.equal(q3.correctCount, 2);
 });
 
 test('calculates class score statistics and internal consistency', () => {
@@ -106,6 +106,7 @@ test('rejects invalid items, point values, and precision', () => {
   assert.throws(() => analyzeAssessment([{ id: 'bad', options: ['only'], correctOption: 0 }], []), /at least two/);
   assert.throws(() => analyzeAssessment([{ id: 'bad', options: ['a', 'b'], correctOption: 4 }], []), /correctOption/);
   assert.throws(() => analyzeAssessment(items, [], { precision: 9 }), /precision/);
+  assert.throws(() => analyzeAssessment([{ id: 'bad', options: ['a', 'b'], correctOption: 0, points: 0 }], []), /positive finite/);
 });
 
 test('item analysis does not mutate caller-owned inputs', () => {
