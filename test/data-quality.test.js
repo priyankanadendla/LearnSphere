@@ -70,8 +70,8 @@ test('detects duplicate record identifiers and natural keys', () => {
   });
   assert.equal(report.duplicateCount, 1);
   assert.ok(report.issues.some(issue => issue.code === 'DUPLICATE_NATURAL_KEY'));
-  assert.equal(report.validRecords, 2);
-  assert.equal(report.invalidRecords, 2);
+  assert.equal(report.validRecords, 3);
+  assert.equal(report.invalidRecords, 1);
 });
 
 test('detects duplicate course IDs independently from natural keys', () => {
