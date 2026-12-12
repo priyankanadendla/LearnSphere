@@ -8,6 +8,7 @@ const { JsonStore } = require('./lib/json-store');
 const { validateCourse, validateStudent, validateAssessment } = require('./lib/validation');
 const { COLLECTION_FIELDS, prepareCsvImport, applyCsvImport } = require('./lib/csv-import');
 const { toCsv } = require('./lib/csv-export');
+const { createPrincipal, evaluatePolicy } = require('./lib/access-control');
 
 const ROOT = __dirname;
 const PUBLIC_DIR = path.join(ROOT, 'public');
@@ -126,6 +127,11 @@ function createServer(options = {}) {
   });
   const bodyLimit = options.bodyLimit || BODY_LIMIT;
   const allowedOrigin = options.allowedOrigin || null;
+  const authenticate = options.authenticate;
+  const requireAuthentication = options.requireAuthentication === true;
+  if (requireAuthentication && typeof authenticate !== 'function') {
+    throw new TypeError('authenticate callback is required when requireAuthentication is enabled');
+  }
 
   return http.createServer(async (req, res) => {
     const origin = req.headers.origin;
@@ -155,6 +161,33 @@ function createServer(options = {}) {
       return send(res, 200, { status: 'ok', app: 'LearnSphere' }, corsHeaders);
     }
 
+    let principal = null;
+    if (url.pathname.startsWith('/api/')) {
+      if (typeof authenticate === 'function') {
+        try {
+          const identity = await authenticate(req);
+          if (!identity) {
+            return sendError(res, 401, 'AUTHENTICATION_REQUIRED', 'Valid authentication is required', undefined, corsHeaders);
+          }
+          principal = createPrincipal(identity);
+        } catch {
+          return sendError(res, 401, 'AUTHENTICATION_FAILED', 'Unable to authenticate this request', undefined, corsHeaders);
+        }
+      } else if (requireAuthentication) {
+        return sendError(res, 503, 'AUTHENTICATION_NOT_CONFIGURED', 'Authentication provider is not configured', undefined, corsHeaders);
+      }
+    }
+
+    const authorize = action => {
+      if (!principal) return null;
+      const decision = evaluatePolicy({ principal, action });
+      if (!decision.allowed) {
+        return sendError(res, 403, 'LEARN_SPHERE_ACCESS_DENIED',
+          'Access denied: ' + decision.reason, decision, corsHeaders);
+      }
+      return null;
+    };
+
     if (url.pathname.startsWith('/api/')) {
       const parts = url.pathname.split('/').filter(Boolean);
       const collection = parts[1];
@@ -170,6 +203,8 @@ function createServer(options = {}) {
         return sendError(res, 404, 'ROUTE_NOT_FOUND', 'API route was not found', undefined, corsHeaders);
       }
       if (collection === 'data' && parts.length === 2 && req.method === 'GET') {
+        const denied = authorize('report:read');
+        if (denied) return denied;
         try {
           const data = await store.read();
           return send(res, 200, data, corsHeaders);
@@ -178,6 +213,8 @@ function createServer(options = {}) {
         }
       }
       if (collection === 'export' && parts.length === 3 && req.method === 'GET') {
+        const denied = authorize('report:export');
+        if (denied) return denied;
         const target = id;
         if (!Object.hasOwn(COLLECTIONS, target)) {
           return sendError(res, 404, 'RESOURCE_NOT_FOUND', 'Unknown export collection', undefined, corsHeaders);
@@ -200,6 +237,9 @@ function createServer(options = {}) {
       }
       if (collection === 'import' && parts.length === 3 && req.method === 'POST') {
         const target = id;
+        const importActions = { courses: 'course:create', students: 'learner:create', assessments: 'assessment:create' };
+        const denied = authorize(importActions[target]);
+        if (denied) return denied;
         if (!Object.hasOwn(COLLECTIONS, target)) {
           return sendError(res, 404, 'RESOURCE_NOT_FOUND', 'Unknown import collection', undefined, corsHeaders);
         }
@@ -252,6 +292,16 @@ function createServer(options = {}) {
       }
       if (!Object.hasOwn(COLLECTIONS, collection)) {
         return sendError(res, 404, 'RESOURCE_NOT_FOUND', 'Unknown resource collection', undefined, corsHeaders);
+      }
+      const actions = {
+        courses: { GET: 'course:read', POST: 'course:create', PUT: 'course:update', DELETE: 'course:archive' },
+        students: { GET: 'learner:read', POST: 'learner:create', PUT: 'learner:update', DELETE: 'learner:deactivate' },
+        assessments: { GET: 'assessment:read', POST: 'assessment:create', PUT: 'assessment:update', DELETE: 'assessment:update' }
+      };
+      const requiredAction = actions[collection][req.method];
+      if (requiredAction) {
+        const denied = authorize(requiredAction);
+        if (denied) return denied;
       }
       if (req.method === 'GET' && !id) {
         try {
