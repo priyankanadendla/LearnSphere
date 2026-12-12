@@ -9,6 +9,7 @@ const { validateCourse, validateStudent, validateAssessment } = require('./lib/v
 const { COLLECTION_FIELDS, prepareCsvImport, applyCsvImport } = require('./lib/csv-import');
 const { toCsv } = require('./lib/csv-export');
 const { createPrincipal, evaluatePolicy } = require('./lib/access-control');
+const { profileDataQuality } = require('./lib/data-quality');
 
 const ROOT = __dirname;
 const PUBLIC_DIR = path.join(ROOT, 'public');
@@ -211,6 +212,16 @@ function createServer(options = {}) {
           return send(res, 200, data, corsHeaders);
         } catch {
           return sendError(res, 500, 'STORE_READ_FAILED', 'Unable to read application data', undefined, corsHeaders);
+        }
+      }
+      if (collection === 'data-quality' && parts.length === 2 && req.method === 'GET') {
+        const denied = authorize('report:read');
+        if (denied) return denied;
+        try {
+          const data = await store.read();
+          return send(res, 200, profileDataQuality(data), corsHeaders);
+        } catch {
+          return sendError(res, 500, 'DATA_QUALITY_FAILED', 'Unable to profile application data', undefined, corsHeaders);
         }
       }
       if (collection === 'export' && parts.length === 3 && req.method === 'GET') {
