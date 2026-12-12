@@ -6,6 +6,8 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { JsonStore } = require('./lib/json-store');
 const { validateCourse, validateStudent, validateAssessment } = require('./lib/validation');
+const { COLLECTION_FIELDS, prepareCsvImport, applyCsvImport } = require('./lib/csv-import');
+const { toCsv } = require('./lib/csv-export');
 
 const ROOT = __dirname;
 const PUBLIC_DIR = path.join(ROOT, 'public');
@@ -173,6 +175,79 @@ function createServer(options = {}) {
           return send(res, 200, data, corsHeaders);
         } catch {
           return sendError(res, 500, 'STORE_READ_FAILED', 'Unable to read application data', undefined, corsHeaders);
+        }
+      }
+      if (collection === 'export' && parts.length === 3 && req.method === 'GET') {
+        const target = id;
+        if (!Object.hasOwn(COLLECTIONS, target)) {
+          return sendError(res, 404, 'RESOURCE_NOT_FOUND', 'Unknown export collection', undefined, corsHeaders);
+        }
+        try {
+          const data = await store.read();
+          const csv = toCsv(data[target], COLLECTION_FIELDS[target]);
+          res.writeHead(200, {
+            'Content-Type': 'text/csv; charset=utf-8',
+            'Content-Length': Buffer.byteLength(csv),
+            'Content-Disposition': 'attachment; filename="learnsphere-' + target + '.csv"',
+            'Cache-Control': 'no-store',
+            'X-Content-Type-Options': 'nosniff',
+            ...corsHeaders
+          });
+          return res.end(csv);
+        } catch {
+          return sendError(res, 500, 'EXPORT_FAILED', 'Unable to export collection', undefined, corsHeaders);
+        }
+      }
+      if (collection === 'import' && parts.length === 3 && req.method === 'POST') {
+        const target = id;
+        if (!Object.hasOwn(COLLECTIONS, target)) {
+          return sendError(res, 404, 'RESOURCE_NOT_FOUND', 'Unknown import collection', undefined, corsHeaders);
+        }
+        try {
+          const body = await readBody(req, bodyLimit);
+          if (!body || typeof body.csv !== 'string') {
+            return sendError(res, 400, 'INVALID_IMPORT', 'Request must include a CSV string', undefined, corsHeaders);
+          }
+          const data = await store.read();
+          const plan = prepareCsvImport({
+            collection: target,
+            csv: body.csv,
+            existingData: data,
+            mapping: body.mapping || {},
+            duplicateStrategy: body.duplicateStrategy || 'skip',
+            delimiter: body.delimiter,
+            maxRows: body.maxRows
+          });
+          const dryRun = url.searchParams.get('dryRun') !== 'false';
+          if (dryRun) return send(res, 200, { dryRun: true, ...plan }, corsHeaders);
+          let report;
+          await store.update(current => {
+            const freshPlan = prepareCsvImport({
+              collection: target,
+              csv: body.csv,
+              existingData: current,
+              mapping: body.mapping || {},
+              duplicateStrategy: body.duplicateStrategy || 'skip',
+              delimiter: body.delimiter,
+              maxRows: body.maxRows
+            });
+            const applied = applyCsvImport(current, freshPlan, { allowPartial: body.allowPartial === true });
+            report = applied.report;
+            return applied.data;
+          });
+          return send(res, 200, { dryRun: false, ...report }, corsHeaders);
+        } catch (error) {
+          if (error.code === 'IMPORT_VALIDATION_FAILED') {
+            return sendError(res, 422, error.code, error.message, error.report, corsHeaders);
+          }
+          if (error.statusCode) {
+            return sendError(res, error.statusCode, error.code || 'IMPORT_FAILED',
+              error.message, error.details, corsHeaders);
+          }
+          if (error instanceof SyntaxError || error instanceof TypeError || error instanceof RangeError) {
+            return sendError(res, 400, 'INVALID_IMPORT', error.message, undefined, corsHeaders);
+          }
+          return sendError(res, 500, 'IMPORT_FAILED', 'Unable to import collection', undefined, corsHeaders);
         }
       }
       if (!Object.hasOwn(COLLECTIONS, collection)) {
