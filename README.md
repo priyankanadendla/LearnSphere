@@ -50,6 +50,7 @@ Stop the server with `Ctrl + C`.
 - Bounded JSON request bodies, explicit API error codes, safe static-file allowlisting, and configurable origin policy
 - Atomic revisioned storage, checksums, recovery backups, and legacy JSON migration
 - Tamper-evident audit ledger with hash-linked events, integrity verification, filters, and bounded queries
+- Data-quality profiling for required fields, duplicates, orphan course references, collection completeness, and status distribution
 - Responsive browser interface with CSV import preview, duplicate-handling choices, and CSV export
 - CSV import API with field mapping, referential checks, row-level error reporting, dry-run planning, and atomic apply
 
@@ -89,6 +90,7 @@ The server preserves the existing routes:
 - `PUT /api/{collection}/{id}` — validate and update a record
 - `DELETE /api/{collection}/{id}` — remove a record
 - `GET /api/export/{collection}` — download the collection as CSV
+- `GET /api/data-quality` — profile stored records and report quality issues
 - `POST /api/import/{collection}` — preview a CSV import; add `?dryRun=false` to apply it
 
 Writes use the JSON storage engine, so validation errors do not partially update the stored collection. JSON bodies are limited to 1 MiB by default. The server only serves the known frontend assets; it does not map arbitrary URL paths to files. Set `allowedOrigin` when creating the server to enable a specific CORS origin. CORS is not open by default.
@@ -141,6 +143,10 @@ console.log(report.itemAnalysis[0].distractors);
 ```
 
 Reliability statistics are returned as null when the sample cannot support a meaningful calculation. Difficulty and discrimination are descriptive diagnostics, not automatic decisions to remove questions.
+
+## Data quality report
+
+The `lib/data-quality.js` module checks the three demo collections for missing or invalid fields, duplicate IDs, duplicate natural keys, and learner or assessment references to missing courses. It reports collection-level field completeness, status distributions, valid and invalid record counts, an overall quality score, and corrective recommendations. The dashboard displays a concise quality summary, and `GET /api/data-quality` returns the full report. The report only describes records already stored; it does not silently change or delete data.
 
 ## Audit ledger
 
