@@ -50,10 +50,10 @@ function send(res, status, payload, headers = {}) {
   res.end(body);
 }
 
-function sendError(res, status, code, message, details) {
+function sendError(res, status, code, message, details, headers = {}) {
   const payload = { error: message, code };
   if (details !== undefined) payload.details = details;
-  return send(res, status, payload);
+  return send(res, status, payload, headers);
 }
 
 function readBody(req, limit = BODY_LIMIT) {
