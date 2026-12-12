@@ -151,3 +151,90 @@ test('does not alter records that are unrelated to the learner', () => {
   assert.equal(result.data.attendance[1].learnerId, 'learner-2');
   assert.equal(result.data.submissions[1].studentId, 'learner-2');
 });
+
+test('retention planning identifies expired records and preserves legal holds', () => {
+  const data = {
+    students: [
+      { id: 'old', name: 'Old learner', createdAt: '2020-01-01' },
+      { id: 'held', name: 'Held learner', createdAt: '2020-01-01' },
+      { id: 'recent', name: 'Recent learner', createdAt: '2026-12-01' },
+      { id: 'unknown', name: 'Unknown date', createdAt: 'not-a-date' }
+    ]
+  };
+  const { createRetentionPlan } = require('../lib/learner-data-privacy');
+  const plan = createRetentionPlan(data, {
+    students: { dateField: 'createdAt', retentionDays: 365, action: 'delete' }
+  }, {
+    asOf: '2026-12-12T00:00:00Z',
+    legalHoldIds: ['held']
+  });
+  assert.equal(plan.candidateCount, 1);
+  assert.equal(plan.heldCount, 1);
+  assert.equal(plan.invalidDateCount, 1);
+  assert.equal(plan.entries[0].recordId, 'old');
+});
+
+test('retention apply deletes only planned records and leaves the source unchanged', () => {
+  const { createRetentionPlan, applyRetentionPlan } = require('../lib/learner-data-privacy');
+  const data = {
+    students: [
+      { id: 'old', name: 'Old learner', createdAt: '2020-01-01' },
+      { id: 'new', name: 'New learner', createdAt: '2026-12-01' }
+    ]
+  };
+  const plan = createRetentionPlan(data, {
+    students: { dateField: 'createdAt', retentionDays: 365 }
+  }, { asOf: '2026-12-12T00:00:00Z' });
+  const result = applyRetentionPlan(data, plan);
+  assert.deepEqual(result.data.students.map(item => item.id), ['new']);
+  assert.equal(result.report.collections.students.deleted, 1);
+  assert.equal(data.students.length, 2);
+});
+
+test('retention policies can redact selected fields without deleting records', () => {
+  const { createRetentionPlan, applyRetentionPlan } = require('../lib/learner-data-privacy');
+  const data = {
+    students: [{ id: 'old', name: 'Old learner', email: 'old@example.com', createdAt: '2020-01-01' }]
+  };
+  const plan = createRetentionPlan(data, {
+    students: {
+      dateField: 'createdAt',
+      retentionDays: 365,
+      action: 'redact',
+      fields: ['name', 'email'],
+      replacement: 'RETIRED'
+    }
+  }, { asOf: '2026-12-12T00:00:00Z' });
+  const result = applyRetentionPlan(data, plan);
+  assert.equal(result.data.students.length, 1);
+  assert.equal(result.data.students[0].name, 'RETIRED');
+  assert.equal(result.data.students[0].email, 'RETIRED');
+  assert.equal(result.data.students[0].id, 'old');
+});
+
+test('retention plans reject stale data and invalid policy configuration', () => {
+  const { createRetentionPlan, applyRetentionPlan } = require('../lib/learner-data-privacy');
+  const data = { records: [{ id: 'r1', expiresAt: '2020-01-01' }] };
+  const plan = createRetentionPlan(data, {
+    records: { dateField: 'expiresAt', retentionDays: 1 }
+  }, { asOf: '2026-12-12T00:00:00Z' });
+  assert.throws(() => applyRetentionPlan({
+    records: [...data.records, { id: 'r2', expiresAt: '2020-01-01' }]
+  }, plan), error => error.code === 'STALE_RETENTION_PLAN');
+  assert.throws(() => createRetentionPlan(data, {
+    records: { dateField: 'expiresAt', retentionDays: -1 }
+  }), /retentionDays/);
+  assert.throws(() => createRetentionPlan(data, {
+    records: { dateField: 'expiresAt', retentionDays: 1, action: 'redact' }
+  }), /requires non-empty field names/);
+});
+
+test('retention plans warn about missing collections and ignore malformed records', () => {
+  const { createRetentionPlan } = require('../lib/learner-data-privacy');
+  const plan = createRetentionPlan({ students: [null] }, {
+    students: { dateField: 'createdAt', retentionDays: 30 },
+    attendance: { dateField: 'occurredAt', retentionDays: 30 }
+  }, { asOf: '2026-12-12T00:00:00Z' });
+  assert.equal(plan.candidateCount, 0);
+  assert.equal(plan.warnings[0].code, 'COLLECTION_MISSING');
+});
