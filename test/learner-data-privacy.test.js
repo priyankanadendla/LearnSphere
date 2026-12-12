@@ -125,6 +125,7 @@ test('supports custom redaction and relationship fields', () => {
   };
   const result = pseudonymizeLearnerData(data, 'l1', {
     salt: 'custom-secret-key-with-length',
+    identityCollection: 'learners',
     relationFields: ['ownerRef'],
     redactFields: ['displayName', 'contact', 'note'],
     replacement: 'REMOVED'
