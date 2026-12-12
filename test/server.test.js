@@ -274,3 +274,31 @@ test('authentication callback errors do not leak internal details', async t => {
   assert.equal(response.status, 401);
   assert.equal((await response.json()).error, 'Unable to authenticate this request');
 });
+
+test('data quality endpoint returns record diagnostics for the current store', async t => {
+  const { baseUrl } = await startServer(t, {
+    initialData: {
+      courses: [{ id: 'c1', title: 'Java', category: 'Programming', instructor: 'A Rao', level: 'Beginner', status: 'Active' }],
+      students: [{ id: 's1', name: 'Aarav', email: 'bad-email', course: 'Missing Course', status: 'Active' }],
+      assessments: []
+    }
+  });
+  const response = await request(baseUrl, '/api/data-quality');
+  assert.equal(response.status, 200);
+  const report = await response.json();
+  assert.equal(report.totalRecords, 2);
+  assert.equal(report.invalidRecords, 1);
+  assert.equal(report.overallScore, 50);
+  assert.ok(report.issues.some(issue => issue.code === 'FIELD_INVALID'));
+  assert.ok(report.issues.some(issue => issue.code === 'ORPHAN_COURSE_REFERENCE'));
+});
+
+test('learner role cannot access administrative data quality reports', async t => {
+  const { baseUrl } = await startServer(t, {
+    authenticate: async () => ({
+      id: 'learner-1', workspaceId: 'workspace-a', roles: ['learner']
+    })
+  });
+  const response = await request(baseUrl, '/api/data-quality');
+  assert.equal(response.status, 403);
+});
