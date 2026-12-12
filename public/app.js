@@ -2,6 +2,7 @@ const $ = selector => document.querySelector(selector);
 
 let view = 'dashboard';
 let data = { courses: [], students: [], assessments: [] };
+let dataQuality = null;
 let editing = null;
 
 const titles = {
@@ -62,6 +63,11 @@ async function api(route, options = {}) {
 
 async function load() {
   data = await api('/data');
+  try {
+    dataQuality = await api('/data-quality');
+  } catch {
+    dataQuality = null;
+  }
   render();
 }
 
@@ -122,6 +128,20 @@ function dashboard() {
         <div class="course-row"><span>Assessments published</span><b>${assessmentCount}</b></div>
         <div class="progress" style="margin-top:18px"><span style="width:${Math.min(100, courseCount * 12)}%"></span></div>
       </div>
+    </div>
+    <div class="panel quality-panel">
+      <div class="quality-heading">
+        <div><h2>Data quality</h2><p class="muted">Validation and relationship checks across stored records</p></div>
+        <strong class="quality-score">${dataQuality && dataQuality.overallScore !== null ? dataQuality.overallScore + '%' : '—'}</strong>
+      </div>
+      <div class="quality-metrics">
+        <div><span>Records checked</span><b>${dataQuality ? dataQuality.totalRecords : 'Unavailable'}</b></div>
+        <div><span>Valid records</span><b>${dataQuality ? dataQuality.validRecords : '—'}</b></div>
+        <div><span>Issues found</span><b>${dataQuality ? dataQuality.issueCount : '—'}</b></div>
+      </div>
+      <p class="quality-note">${dataQuality && dataQuality.recommendations.length
+        ? escapeHtml(dataQuality.recommendations[0])
+        : dataQuality ? 'No data quality issues were detected.' : 'This report is unavailable for the current account.'}</p>
     </div>`;
 }
 
