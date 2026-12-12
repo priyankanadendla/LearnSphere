@@ -45,7 +45,7 @@ test('normalizes course outcomes and preserves caller-owned data', () => {
 
 test('rejects invalid course hours, missing outcomes, and duplicate outcome ids', () => {
   assert.throws(() => normalizeCourse({ ...source, contactHours: 0 }, 'course'), /greater than zero/);
-  assert.throws(() => normalizeCourse({ ...source, outcomes: [] }, 'course'), /array/);
+  assert.throws(() => normalizeCourse({ ...source, outcomes: [] }, 'course'), /at least one outcome/);
   assert.throws(() => normalizeCourse({
     ...source,
     outcomes: [{ id: 'same' }, { id: 'same' }]
