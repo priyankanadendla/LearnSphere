@@ -51,6 +51,7 @@ Stop the server with `Ctrl + C`.
 - Atomic revisioned storage, checksums, recovery backups, and legacy JSON migration
 - Tamper-evident audit ledger with hash-linked events, integrity verification, filters, and bounded queries
 - Data-quality profiling for required fields, duplicates, orphan course references, collection completeness, and status distribution
+- Learner data portability, previewable erasure plans, keyed pseudonymization, and legal-hold-aware retention planning
 - Responsive browser interface with CSV import preview, duplicate-handling choices, and CSV export
 - CSV import API with field mapping, referential checks, row-level error reporting, dry-run planning, and atomic apply
 
@@ -91,6 +92,7 @@ The server preserves the existing routes:
 - `DELETE /api/{collection}/{id}` — remove a record
 - `GET /api/export/{collection}` — download the collection as CSV
 - `GET /api/data-quality` — profile stored records and report quality issues
+- `GET /api/learner-export/{id}` — export the selected learner's linked records
 - `POST /api/import/{collection}` — preview a CSV import; add `?dryRun=false` to apply it
 
 Writes use the JSON storage engine, so validation errors do not partially update the stored collection. JSON bodies are limited to 1 MiB by default. The server only serves the known frontend assets; it does not map arbitrary URL paths to files. Set `allowedOrigin` when creating the server to enable a specific CORS origin. CORS is not open by default.
@@ -147,6 +149,17 @@ Reliability statistics are returned as null when the sample cannot support a mea
 ## Data quality report
 
 The `lib/data-quality.js` module checks the three demo collections for missing or invalid fields, duplicate IDs, duplicate natural keys, and learner or assessment references to missing courses. It reports collection-level field completeness, status distributions, valid and invalid record counts, an overall quality score, and corrective recommendations. The dashboard displays a concise quality summary, and `GET /api/data-quality` returns the full report. The report only describes records already stored; it does not silently change or delete data.
+
+## Learner privacy operations
+
+The `lib/learner-data-privacy.js` module provides data portability and lifecycle primitives over caller-supplied collections:
+
+- `exportLearnerData` collects the learner record and records linked through configured learner, student, or user reference fields.
+- `planLearnerErasure` creates a read-only plan; `applyLearnerErasure` applies it only if the source data has not changed since the plan was created.
+- `pseudonymizeLearnerData` replaces direct identifiers and configured personal fields while preserving linked-record consistency. It requires a caller-managed secret salt; the output is pseudonymized, not guaranteed anonymous.
+- `createRetentionPlan` identifies expired records, honors record-level and ID-based legal holds, and supports delete or field-redaction actions. `applyRetentionPlan` rejects stale plans.
+
+The HTTP API exposes learner export at `GET /api/learner-export/{id}`. Erasure, pseudonymization, and retention are library operations only; they are not automatically run against application data. These primitives do not establish legal compliance or replace a documented retention schedule, identity verification, authorization, audit logging, and tested backups.
 
 ## Audit ledger
 
