@@ -148,7 +148,7 @@ Reliability statistics are returned as null when the sample cannot support a mea
 
 ## Data quality report
 
-The `lib/data-quality.js` module checks the three demo collections for missing or invalid fields, duplicate IDs, duplicate natural keys, and learner or assessment references to missing courses. It reports collection-level field completeness, status distributions, valid and invalid record counts, an overall quality score, and corrective recommendations. The dashboard displays a concise quality summary, and `GET /api/data-quality` returns the full report. The report only describes records already stored; it does not silently change or delete data.
+The `lib/data-quality.js` module checks the three demo collections for missing or invalid fields, duplicate IDs, duplicate natural keys, and learner or assessment references to missing courses. It reports collection-level field completeness, status distributions, valid and invalid record counts, an overall quality score, and corrective recommendations. The dashboard displays a concise quality summary, and `GET /api/data-quality` returns the full report. The report only describes records already stored; it does not silently change or delete data. `compareDataQualityReports(previous, current)` compares snapshots and highlights score changes, completeness regressions, and collection-level improvements.
 
 ## Learner privacy operations
 
