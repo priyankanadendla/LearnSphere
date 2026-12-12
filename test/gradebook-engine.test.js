@@ -111,7 +111,7 @@ test('extra-credit assignments can exceed their normal maximum', () => {
 });
 
 test('empty categories are normalized across categories with graded work', () => {
-  const result = calculateGradebook(scheme(), [
+  const result = calculateGradebook(scheme({ missingPolicy: 'exclude' }), [
     { learnerId: 'l1', assignmentId: 'work-1', pointsEarned: 75 },
     { learnerId: 'l1', assignmentId: 'work-2', status: 'excused' }
   ]);
@@ -121,6 +121,7 @@ test('empty categories are normalized across categories with graded work', () =>
 test('grade overrides require a reason and preserve the computed result', () => {
   const input = [
     { learnerId: 'l1', assignmentId: 'work-1', pointsEarned: 50 },
+    { learnerId: 'l1', assignmentId: 'work-2', pointsEarned: 50 },
     { learnerId: 'l1', assignmentId: 'final', pointsEarned: 50 }
   ];
   const result = calculateGradebook(scheme(), input, {
