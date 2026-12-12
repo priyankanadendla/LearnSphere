@@ -57,6 +57,14 @@ function sendError(res, status, code, message, details, headers = {}) {
 }
 
 function readBody(req, limit = BODY_LIMIT) {
+  const declaredLength = Number(req.headers['content-length']);
+  if (Number.isFinite(declaredLength) && declaredLength > limit) {
+    req.resume();
+    return Promise.reject(Object.assign(new Error('Request body exceeds the allowed size'), {
+      statusCode: 413,
+      code: 'BODY_TOO_LARGE'
+    }));
+  }
   return new Promise((resolve, reject) => {
     let size = 0;
     let tooLarge = false;
