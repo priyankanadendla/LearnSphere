@@ -153,3 +153,69 @@ test('body size limits reject oversized JSON requests', async t => {
   });
   assert.equal(response.status, 413);
 });
+
+test('CSV export returns a downloadable escaped file', async t => {
+  const { baseUrl } = await startServer(t);
+  await request(baseUrl, '/api/courses', {
+    method: 'POST',
+    body: JSON.stringify({
+      title: 'Java, Core', category: 'Programming', instructor: 'A Rao',
+      level: 'Beginner', status: 'Active'
+    })
+  });
+  const response = await request(baseUrl, '/api/export/courses');
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('content-type'), /text\/csv/);
+  assert.match(response.headers.get('content-disposition'), /learnsphere-courses\.csv/);
+  const csv = await response.text();
+  assert.match(csv, /"Java, Core"/);
+});
+
+test('CSV import preview does not mutate stored records', async t => {
+  const { baseUrl } = await startServer(t);
+  const response = await request(baseUrl, '/api/import/courses', {
+    method: 'POST',
+    body: JSON.stringify({
+      csv: 'title,category,instructor,level,status\nData Engineering,Technology,A Rao,Intermediate,Active'
+    })
+  });
+  assert.equal(response.status, 200);
+  const preview = await response.json();
+  assert.equal(preview.dryRun, true);
+  assert.equal(preview.createdCount, 1);
+  assert.deepEqual(await (await request(baseUrl, '/api/courses')).json(), []);
+});
+
+test('CSV import apply writes only validated rows', async t => {
+  const { baseUrl } = await startServer(t);
+  const response = await request(baseUrl, '/api/import/courses?dryRun=false', {
+    method: 'POST',
+    body: JSON.stringify({
+      csv: 'title,category,instructor,level,status\nData Engineering,Technology,A Rao,Intermediate,Active'
+    })
+  });
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.equal(result.dryRun, false);
+  assert.equal(result.createdCount, 1);
+  const courses = await (await request(baseUrl, '/api/courses')).json();
+  assert.equal(courses.length, 1);
+  assert.equal(courses[0].title, 'Data Engineering');
+});
+
+test('CSV import rejects invalid rows atomically unless partial apply is explicit', async t => {
+  const { baseUrl } = await startServer(t);
+  const csv = 'title,category,instructor,level,status\nValid,Technology,A Rao,Beginner,Active\nInvalid,Technology,A Rao,Expert,Active';
+  const rejected = await request(baseUrl, '/api/import/courses?dryRun=false', {
+    method: 'POST', body: JSON.stringify({ csv })
+  });
+  assert.equal(rejected.status, 422);
+  assert.deepEqual(await (await request(baseUrl, '/api/courses')).json(), []);
+
+  const partial = await request(baseUrl, '/api/import/courses?dryRun=false', {
+    method: 'POST', body: JSON.stringify({ csv, allowPartial: true })
+  });
+  assert.equal(partial.status, 200);
+  assert.equal((await partial.json()).createdCount, 1);
+  assert.equal((await (await request(baseUrl, '/api/courses')).json()).length, 1);
+});
