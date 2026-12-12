@@ -219,3 +219,58 @@ test('CSV import rejects invalid rows atomically unless partial apply is explici
   assert.equal((await partial.json()).createdCount, 1);
   assert.equal((await (await request(baseUrl, '/api/courses')).json()).length, 1);
 });
+
+test('authentication can be required explicitly and fails closed when absent', async t => {
+  assert.throws(() => createServer({ requireAuthentication: true }), /authenticate callback/);
+  const { baseUrl } = await startServer(t, { requireAuthentication: true, authenticate: async () => null });
+  const response = await request(baseUrl, '/api/courses');
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).code, 'AUTHENTICATION_REQUIRED');
+});
+
+test('configured role policies allow reads and deny unauthorized writes', async t => {
+  const { baseUrl } = await startServer(t, {
+    requireAuthentication: true,
+    authenticate: async () => ({
+      id: 'learner-1', workspaceId: 'workspace-a', roles: ['learner']
+    })
+  });
+  const read = await request(baseUrl, '/api/courses');
+  assert.equal(read.status, 200);
+  const write = await request(baseUrl, '/api/courses', {
+    method: 'POST',
+    body: JSON.stringify({
+      title: 'Unauthorized', category: 'Technology', instructor: 'A Rao',
+      level: 'Beginner', status: 'Active'
+    })
+  });
+  assert.equal(write.status, 403);
+  assert.equal((await write.json()).code, 'LEARN_SPHERE_ACCESS_DENIED');
+  assert.deepEqual(await (await request(baseUrl, '/api/courses')).json(), []);
+});
+
+test('configured administrator policies permit course and learner operations', async t => {
+  const { baseUrl } = await startServer(t, {
+    authenticate: async () => ({
+      id: 'admin-1', workspaceId: 'workspace-a', roles: ['administrator']
+    })
+  });
+  const response = await request(baseUrl, '/api/courses', {
+    method: 'POST',
+    body: JSON.stringify({
+      title: 'Authorized', category: 'Technology', instructor: 'A Rao',
+      level: 'Beginner', status: 'Active'
+    })
+  });
+  assert.equal(response.status, 201);
+  assert.equal((await response.json()).title, 'Authorized');
+});
+
+test('authentication callback errors do not leak internal details', async t => {
+  const { baseUrl } = await startServer(t, {
+    authenticate: async () => { throw new Error('private token parsing detail'); }
+  });
+  const response = await request(baseUrl, '/api/data');
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).error, 'Unable to authenticate this request');
+});
