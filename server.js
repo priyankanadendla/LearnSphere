@@ -10,6 +10,7 @@ const { COLLECTION_FIELDS, prepareCsvImport, applyCsvImport } = require('./lib/c
 const { toCsv } = require('./lib/csv-export');
 const { createPrincipal, evaluatePolicy } = require('./lib/access-control');
 const { profileDataQuality } = require('./lib/data-quality');
+const { exportLearnerData } = require('./lib/learner-data-privacy');
 
 const ROOT = __dirname;
 const PUBLIC_DIR = path.join(ROOT, 'public');
@@ -222,6 +223,20 @@ function createServer(options = {}) {
           return send(res, 200, profileDataQuality(data), corsHeaders);
         } catch {
           return sendError(res, 500, 'DATA_QUALITY_FAILED', 'Unable to profile application data', undefined, corsHeaders);
+        }
+      }
+      if (collection === 'learner-export' && parts.length === 3 && req.method === 'GET') {
+        const denied = authorize('learner:read');
+        if (denied) return denied;
+        try {
+          const data = await store.read();
+          const exported = exportLearnerData(data, id);
+          if (exported.recordCount === 0) {
+            return sendError(res, 404, 'LEARNER_NOT_FOUND', 'No learner records were found for this identifier', undefined, corsHeaders);
+          }
+          return send(res, 200, exported, corsHeaders);
+        } catch {
+          return sendError(res, 500, 'LEARNER_EXPORT_FAILED', 'Unable to export learner data', undefined, corsHeaders);
         }
       }
       if (collection === 'export' && parts.length === 3 && req.method === 'GET') {
